@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { Analytics } from '@vercel/analytics/react';
+import { getAttribution } from './attribution';
 import styles from './App.module.css';
 import HeroSection from './HeroSection';
 import AboutUsSection from './AboutUsSection';
@@ -49,8 +51,21 @@ const PageMeta = () => {
 };
 
 const App = () => {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    getAttribution();
+  }, []);
+
+  useEffect(() => {
+    if (hash) {
+      document.getElementById(hash.slice(1))?.scrollIntoView();
+    }
+  }, [pathname, hash]);
+
   return (
     <div className={styles.App}>
+      <Analytics />
       <PageMeta />
       <Routes>
         <Route path="*" element={

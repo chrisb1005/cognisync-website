@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { track } from '@vercel/analytics';
+import { getAttribution } from './attribution';
 import styles from './ContactForm.module.css';
 
 const ContactForm = () => {
@@ -13,6 +15,9 @@ const ContactForm = () => {
   setSubmissionMessage('');
 
   const formData = new FormData(event.target);
+  for (const [field, value] of Object.entries(getAttribution())) {
+    if (value) formData.append(field, value);
+  }
 
   try {
     const response = await fetch('https://script.google.com/macros/s/AKfycbzgljFioYg3rdeCIA5jvulu4KUy080J7AXwVLQWyBCjgX5uEoc7OIkjrZ2vz_HfEObr/exec', {
@@ -24,6 +29,7 @@ const ContactForm = () => {
       setToastType('success');
       setSubmissionMessage('Form submitted successfully.');
       event.target.reset();
+      track('contact_submitted');
     } else {
       setToastType('error');
       setSubmissionMessage('An error occurred. Please try again later.');
