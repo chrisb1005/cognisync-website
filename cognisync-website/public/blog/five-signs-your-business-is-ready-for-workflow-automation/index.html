@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five Signs Your Business Is Ready for Workflow Automation</title>
+<meta name="description" content="Five practical tests for automation readiness, each with a way to check it in your own business, and the technical details that decide whether a build will hold up.">
+<link rel="canonical" href="https://www.cognisync.us/blog/five-signs-your-business-is-ready-for-workflow-automation/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "author": {"@type": "Organization", "name": "CogniSync"}, "datePublished": "2026-11-30", "description": "Five practical tests for automation readiness, each with a way to check it in your own business, and the technical details that decide whether a build will hold up.", "headline": "Five Signs Your Business Is Ready for Workflow Automation", "mainEntityOfPage": "https://www.cognisync.us/blog/five-signs-your-business-is-ready-for-workflow-automation/", "publisher": {"@type": "Organization", "name": "CogniSync"}, "url": "https://www.cognisync.us/blog/five-signs-your-business-is-ready-for-workflow-automation/"}</script>
+</head>
+<body>
+<main><article>
+<h1>Five Signs Your Business Is Ready for Workflow Automation</h1>
+<p>Readiness for automation is not a feeling about technology. It is a property of a process: it repeats, it has a defined input and output, someone owns it, and its failures are visible. Businesses often invest in automation before those conditions hold and then blame the tools when the workflow drifts. The five signs below are worth treating as tests rather than symptoms. Each one comes with a way to check it in your own operation, and with the part of the build that usually decides whether it holds up.</p>
+<h2>1. The same data is typed into more than one system</h2>
+<p><strong>The test.</strong> Follow one record end to end — a new client, a quote, an order — and write down every place a person re-keys a field that already existed somewhere else. If the same customer name, address or amount is entered twice, the second entry is a copy waiting to diverge.</p>
+<p><strong>What a build looks like.</strong> One system becomes the source of truth for each field, and the others subscribe to it. That means calling an API rather than operating a screen, and choosing an authorization model deliberately: OAuth 2.0, as specified in RFC 6749, exists so a third-party application can obtain limited access to an HTTP service on a resource owner's behalf, which is a different proposition from storing a password that can do everything.</p>
+<p><strong>Where it breaks.</strong> Retries. A request that times out may still have succeeded, so the resend creates a duplicate. The fix is an idempotency key: Stripe's API documents its keys as a unique value the server uses to recognize subsequent retries of the same request, and notes that keys have no effect on GET and DELETE calls because those are already safe to repeat. Whatever system you write to, work out its equivalent before you turn retries on.</p>
+<h2>2. The process lives in one person's memory</h2>
+<p><strong>The test.</strong> Ask the person who runs the process to describe it, then ask them again a week later. Compare the two answers, and note how many of the steps involve words like "usually" or "depending".</p>
+<p><strong>What a build looks like.</strong> Nothing — at first. An unstable process should be documented and run manually for a while. Automating a process that changes week to week produces a workflow that has to be rebuilt as often as the process was explained.</p>
+<p><strong>Where it breaks.</strong> The exception path. Every process has cases that fall outside the rules, and those are the cases the business cares about. Model the exceptions explicitly, with a queue and a reason, instead of letting them surface as an error nobody reads.</p>
+<h2>3. Errors cluster at handoffs, not inside tasks</h2>
+<p><strong>The test.</strong> Take the last batch of problems in that process and mark where each one was introduced: the person, the moment, the boundary between two systems. Errors that gather at handoffs are a sign that a human is acting as an unreliable integration layer.</p>
+<p><strong>What a build looks like.</strong> Either a direct integration or an event: a webhook delivered when a record changes, instead of a scheduled job that polls and guesses. Webhook handling is mostly defensive work. Shopify's documentation, for example, describes each HTTPS delivery as carrying a base64-encoded HMAC signature in the <code>X-Shopify-Hmac-Sha256</code> header, computed with the app's client secret, and is explicit that you verify it before trusting the payload. The same page covers ignoring duplicates, which is the other half of the job: delivery is at-least-once in practice, so a handler must be safe to run twice.</p>
+<p><strong>Where it breaks.</strong> Silent failures. A webhook endpoint that returns an error after it has already written data will be retried, and a handler without a deduplication key will process the same event again.</p>
+<h2>4. Volume grew and the answer was more hours</h2>
+<p><strong>The test.</strong> Compare the number of transactions per month with the number of people touching them. If both moved together, the process scales by hiring; if quality slipped while headcount rose, it scales badly.</p>
+<p><strong>What a build looks like.</strong> The repetitive middle of the process automated, with the judgement at either end left alone. Automation rarely removes a whole role; it removes the portion of a role that is transcription.</p>
+<p><strong>Where it breaks.</strong> Cost of change. A workflow that takes a week to adjust will be run around rather than fixed. Prefer configuration — rules, mappings, thresholds in data rather than code — for anything you expect to change with the business.</p>
+<h2>5. Nobody can answer a question without an export</h2>
+<p><strong>The test.</strong> Pick a question a manager actually asked last month. Time how long it takes to answer it from the systems as they are, including the spreadsheet work.</p>
+<p><strong>What a build looks like.</strong> The data joined once, on a schedule, with the definitions written down. The hard part is never the chart; it is agreeing what a number means, and keeping that definition stable enough that two months of reports can be compared.</p>
+<p><strong>Where it breaks.</strong> Definitions drift. A "revenue" column that means billed one quarter and collected the next is worse than no report, because it is trusted.</p>
+<h2>When not to automate</h2>
+<p>Two or three of these signs are usually enough to justify a scoped piece of work. None of them justify automating a process that is about to be replaced, runs a handful of times a month with no error cost, or has no owner who will answer for it after launch. The last point is the one that sinks projects: automation needs someone to own the failures, not just the demo.</p>
+<h2>Illustrative example</h2>
+<p><em>The following is a generic illustration, not a client engagement.</em></p>
+<p>A small agency wins a client, then re-keys the client's details into a project tool, an invoicing system and a reporting sheet. The fields match on day one and diverge by month three, usually in the billing contact or the tax treatment. A modest build makes the CRM the source of truth, pushes the record to the other two systems through their APIs, and keeps a review queue for records that fail validation — a missing tax identifier, an ambiguous company name. The workflow is small; the value is that there is exactly one place where the truth is edited.</p>
+<h2>Where CogniSync fits</h2>
+<p>CogniSync builds workflow automation and integrations that move data between the applications a business already runs, and custom APIs where no connector exists. Engagements start with the process, not the tool: what the input is, who owns the output, and which failures have to be visible. Our <a href="/blog/custom-api-development/">custom API development services</a> article covers the integration patterns involved, and the <a href="/services">services</a> page describes what we do.</p>
+<p>If you want a second opinion on whether one of these signs applies to you, <a href="/contact">get in touch</a> — a short conversation about the process is usually enough to say whether automation is the right next step.</p>
+<h2>Sources</h2>
+<ul>
+<li>RFC 6749, The OAuth 2.0 Authorization Framework (<code>https://www.rfc-editor.org/rfc/rfc6749</code>)</li>
+<li>Stripe API reference — idempotent requests (<code>https://docs.stripe.com/api/idempotent_requests</code>)</li>
+<li>Shopify — webhook delivery, HMAC verification and duplicate handling (<code>https://shopify.dev/docs/apps/build/webhooks/subscribe/https</code>)</li>
+</ul>
+<p>Explore <a href="/#services">CogniSync services</a> and <a href="/#contact">contact us</a> to discuss your project.</p>
+</article></main>
+</body>
+</html>

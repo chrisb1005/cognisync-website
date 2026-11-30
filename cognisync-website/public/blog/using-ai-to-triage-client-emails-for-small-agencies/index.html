@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Using AI to Triage Client Email Without Losing Human Review</title>
+<meta name="description" content="A practical approach to AI email triage for small agencies: classify, route and draft replies while keeping a person in control of anything that leaves the building.">
+<link rel="canonical" href="https://www.cognisync.us/blog/using-ai-to-triage-client-emails-for-small-agencies/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "author": {"@type": "Organization", "name": "CogniSync"}, "datePublished": "2026-11-30", "description": "A practical approach to AI email triage for small agencies: classify, route and draft replies while keeping a person in control of anything that leaves the building.", "headline": "Using AI to Triage Client Email Without Losing Human Review", "mainEntityOfPage": "https://www.cognisync.us/blog/using-ai-to-triage-client-emails-for-small-agencies/", "publisher": {"@type": "Organization", "name": "CogniSync"}, "url": "https://www.cognisync.us/blog/using-ai-to-triage-client-emails-for-small-agencies/"}</script>
+</head>
+<body>
+<main><article>
+<h1>Using AI to Triage Client Email Without Losing Human Review</h1>
+<p>A shared client inbox is not really a queue. It is a pile of unrelated requests — a design note, a billing question, a site outage — arriving in the same format and demanding the same attention. The cost is not typing replies; it is the constant re-reading to work out what each message is and who should see it. Triage automation targets that first step. Done well, it sorts and routes incoming mail and prepares drafts, while a person still decides what gets sent.</p>
+<h2>What triage means in practice</h2>
+<p>Triage is four separate jobs, and it helps to treat them separately:</p>
+<ol>
+<li><strong>Classify</strong> — what kind of message is this? (support issue, feedback, billing, scheduling, admin).</li>
+<li><strong>Extract</strong> — which client, project, or reference number does it concern?</li>
+<li><strong>Route</strong> — who should see it, and how urgently?</li>
+<li><strong>Draft</strong> — what would a sensible first reply look like?</li>
+</ol>
+<p>Internal routing avoids the irreversible risk of a bad reply, but it is not risk-free: a misrouted urgent message still delays work, and a wrong owner is a real customer-facing failure. Treat routing errors as something to measure and correct, not as a categorically safe step. Only the fourth job — drafting — touches the customer directly, so it belongs behind an approval step. Conflating the four is how projects end up either useless or dangerous: too timid to sort anything, or too eager and replying on their own.</p>
+<h2>A workable architecture</h2>
+<p><strong>Intake.</strong> Connect the mailbox through its provider's API or IMAP. Pull new messages on a schedule, or subscribe to a webhook for near-real-time arrival. Store the raw message once, with headers, so every later decision can be traced back to what actually arrived.</p>
+<p><strong>Rules first, model second.</strong> A large share of sorting is deterministic: sender domain, subject patterns, known client aliases, message threading. Encode those as explicit rules. Use a language model for the genuinely ambiguous remainder — short, vague messages, mixed requests, or forwarded threads. Rules are cheap, explainable, and easy to correct; a model is best used where rules run out.</p>
+<p><strong>Routing.</strong> Push classified messages into the tool the team already watches — a shared inbox label, a project management board, or a ticketing queue. The best routing target is whatever people already check; adding a new dashboard to check is how triage tools get abandoned.</p>
+<p><strong>Drafting.</strong> Generate suggested replies into a drafts folder, never into the send path. A draft is advice. The human edits, approves, and sends, which keeps accountability with the person whose name is on the email.</p>
+<p><strong>Audit and correction.</strong> Log every classification with the message ID and the rule or prompt that produced it. When someone re-routes a message, record that too. Those corrections are the training data for improving rules, and the evidence you need if a message is ever missed.</p>
+<p><strong>Treat email content as untrusted input.</strong> Email is written by outsiders and can contain text designed to manipulate the system reading it — instructions in a message body, hidden text in HTML, or a plausible-looking "forward this to accounts" line. Prompt injection is the name for this: content that tries to become an instruction. Defend against it structurally. The model's job is to label or summarise, never to decide that a message should be forwarded, deleted, paid, or replied to. Keep tool access out of the classification step entirely, pass message text as data with clear delimiters, strip or flatten HTML where you can, and ignore any instructions that appear inside the message. Where a model output feeds an action, that action goes through the same approval path as a human decision.</p>
+<p><strong>Route uncertain cases to a person.</strong> Classifications are probabilistic, so define what happens when the system is unsure: below a confidence threshold, or matching two categories, put the message in a review queue rather than guessing. A "needs review" bucket is not a failure of the design — it is the part that keeps wrong guesses away from customers.</p>
+<h2>What to automate first</h2>
+<p>Start with one mailbox and a small set of categories that everyone already agrees on — for example, "existing client", "new enquiry", "billing", "urgent". Run the system in shadow mode for a week: it classifies and proposes, but nothing moves automatically. Compare its decisions with what the team did by hand. Where it agrees, you have a candidate for automation. Where it disagrees, you have a rule to add or a category that is too broad.</p>
+<p>Urgent and angry messages deserve special handling. Route them immediately to a person, with no draft, and never let a model decide that a complaint is routine.</p>
+<h2>Illustrative example</h2>
+<p><em>The following is a generic illustration, not a client engagement.</em></p>
+<p>Consider a small agency inbox receiving three messages in an hour: a client reporting that a landing page is down, a designer sending feedback on a mockup, and a prospect asking about pricing. A triage setup might classify them as support-urgent, feedback, and new-enquiry respectively; route the first to whoever is on call with a notification, the second to the project board for that client, and the third to the business development folder with a suggested reply that asks two qualifying questions. The reply sits as a draft until someone reads it. The value is not that a model wrote the reply — it is that the outage did not wait behind a pricing question.</p>
+<h2>Data handling and limits</h2>
+<p>Client email contains personal and commercial information. Before sending any of it to a model, decide where inference runs and what the provider's terms say about training on your data. For sensitive accounts, a locally hosted model or a provider with explicit no-training terms may be the only acceptable option.</p>
+<p>Minimise what leaves the mailbox. Send the fields the classifier actually needs — usually subject and plain-text body — rather than whole messages with attachments, signatures, and quoted history. Strip HTML, drop attachment payloads, and truncate long threads before the text reaches a model. The smaller the payload, the smaller the exposure when something goes wrong.</p>
+<p>Then set retention explicitly, per data type, rather than keeping everything forever:</p>
+<ul>
+<li><strong>Raw messages</strong> — keep only as long as reprocessing needs them (commonly days to a few weeks), then delete.</li>
+<li><strong>Classification logs</strong> — keep labels, message IDs and timestamps much longer; drop the message body once the label is recorded.</li>
+<li><strong>Draft replies</strong> — delete when sent or discarded; they are working documents, not records.</li>
+<li><strong>Access</strong> — restrict who can read the archive, and log access to it like any other customer-data store.</li>
+</ul>
+<p>Two rules worth writing down: no automatic sends without a named approver, and no silent actions that change a client's record.</p>
+<h2>Where CogniSync fits</h2>
+<p>CogniSync builds custom integrations and workflow automation — the intake, routing and drafting plumbing described here, connected to the mailbox and the tools a team already uses. We do not replace your email provider or your project tracker; the work is the connection and the rules between them. The <a href="/services">services</a> page covers how engagements are scoped, and the <a href="/blog/custom-api-development/">custom API development</a> article explains the integration patterns underneath.</p>
+<p>If you want to work out which categories and routes would actually fit your team, <a href="/contact">get in touch</a> — a short conversation is usually enough to size a first version.</p>
+<p>Explore <a href="/#services">CogniSync services</a> and <a href="/#contact">contact us</a> to discuss your project.</p>
+</article></main>
+</body>
+</html>

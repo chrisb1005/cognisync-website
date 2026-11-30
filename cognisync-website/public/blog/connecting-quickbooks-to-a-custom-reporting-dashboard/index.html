@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connecting QuickBooks to a Custom Reporting Dashboard</title>
+<meta name="description" content="How a QuickBooks Online API connection works, what a custom reporting dashboard can answer, and when a tailored integration beats off-the-shelf reporting.">
+<link rel="canonical" href="https://www.cognisync.us/blog/connecting-quickbooks-to-a-custom-reporting-dashboard/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "author": {"@type": "Organization", "name": "CogniSync"}, "datePublished": "2026-11-30", "description": "How a QuickBooks Online API connection works, what a custom reporting dashboard can answer, and when a tailored integration beats off-the-shelf reporting.", "headline": "Connecting QuickBooks to a Custom Reporting Dashboard", "mainEntityOfPage": "https://www.cognisync.us/blog/connecting-quickbooks-to-a-custom-reporting-dashboard/", "publisher": {"@type": "Organization", "name": "CogniSync"}, "url": "https://www.cognisync.us/blog/connecting-quickbooks-to-a-custom-reporting-dashboard/"}</script>
+</head>
+<body>
+<main><article>
+<h1>Connecting QuickBooks to a Custom Reporting Dashboard</h1>
+<p>QuickBooks answers the questions Intuit designed it to answer. Once a business starts asking its own questions — which clients are profitable after delivery costs, which invoices are drifting past terms, how cash collected compares with work delivered — the standard reports stop short and the export-to-spreadsheet routine begins. A custom dashboard closes that gap. This article explains what a QuickBooks connection actually involves, so you can judge whether the work is worth it and what a competent build looks like.</p>
+<h2>What the connection actually does</h2>
+<p>A QuickBooks Online integration reads accounting data through Intuit's REST API. Most reporting projects never need write access, and none need it by accident: a reporting-only integration is a decision about which endpoints you build against, not a permission you tick somewhere in OAuth. Intuit's accounting scope is broad — it does not provide a "read-only" variant — so read-only behaviour is an implementation choice, enforced by the endpoints you call and the code you never write. Treat that as a deliberate design constraint rather than an assumption.</p>
+<p>In practice a reporting integration pulls four kinds of data:</p>
+<ul>
+<li><strong>Customers</strong>, to join accounting records to the way you think about clients.</li>
+<li><strong>Invoices</strong>, for amounts billed, dates and current status.</li>
+<li><strong>Payments</strong>, so billed and collected can be compared instead of conflated.</li>
+<li><strong>Accounts and journal entries</strong>, when the report needs ledger-level detail rather than transaction summaries.</li>
+</ul>
+<p>Those records arrive as JSON. The real work is deciding how they map onto the questions the dashboard is meant to answer.</p>
+<h2>The parts that matter technically</h2>
+<h3>Authorization and tokens</h3>
+<p>Access begins with an app registered on the Intuit Developer Platform, which provides a Client ID and Client Secret. The connection uses OAuth 2.0: your application sends the user to Intuit's authorization page at <code>https://appcenter.intuit.com/app/connect/oauth2</code>, the user grants access, and Intuit returns an authorization code that is exchanged for tokens.</p>
+<p>Two tokens matter. The <strong>access token</strong> is short-lived — 3,600 seconds, one hour — and is what you send with API calls. The <strong>refresh token</strong> lasts much longer, roughly one hundred days, and is used to obtain new access tokens without asking the user to sign in again.</p>
+<p>Refresh tokens <strong>rotate</strong>. Each refresh response can include a new refresh token, so the only safe assumption is that the newest value Intuit returns is the one to keep: persist it immediately, encrypted at rest, and treat "we refreshed but did not save the new token" as a defect rather than a transient error. Intuit's client libraries expose a hard-expiry value so a sync can distinguish a token that rotated from one that genuinely expired, and their documentation is explicit that the latest refresh token is the one to use.</p>
+<h3>Reading data</h3>
+<p>There are two different read paths, and conflating them causes confusion:</p>
+<ul>
+<li><strong>Individual records</strong> are fetched by ID: <code>GET /v3/company/{realmID}/customer/{customerId}</code>.</li>
+<li><strong>Sets of records</strong> are fetched through the query endpoint: a POST to <code>/v3/company/{realmID}/query</code> containing a SQL-like statement such as <code>select * from Customer</code>. QuickBooks Online's query language is proprietary but familiar; it supports filtering and ordering rather than arbitrary SQL.</li>
+</ul>
+<p>When someone says "query the customer endpoint", they usually mean the second path. Responses are paged, so a sync must walk every page rather than assuming the first response is complete. Rate limits apply per app and per company; a well-behaved integration backs off when it is asked to slow down instead of retrying immediately.</p>
+<h3>Keeping it current</h3>
+<p>Two patterns cover most needs. <strong>Scheduled sync</strong> runs every few minutes or once a night and is simpler to reason about. <strong>Webhooks</strong> let Intuit notify your endpoint when entities change, which shortens the lag between a payment landing and a dashboard reflecting it. Webhook payloads are signed: Intuit sends an <code>intuit-signature</code> header containing an HMAC-SHA256 digest of the raw request body, keyed on the app's verifier token. Validate that signature before processing anything, and make the handler idempotent so a repeated delivery cannot double-count an event.</p>
+<h2>Billed, collected, recognised — pick one per column</h2>
+<p>Accounting language hides three different quantities that a dashboard must keep apart:</p>
+<ul>
+<li><strong>Billed</strong> — the invoice total, recorded as a receivable on the invoice date.</li>
+<li><strong>Collected</strong> — cash received against that invoice, which may arrive later, in part, or never.</li>
+<li><strong>Recognised revenue</strong> — what accounting policy says has been earned in the period, which for service businesses may follow delivery rather than billing.</li>
+</ul>
+<p>A report that labels a column "revenue" while actually showing invoices will mislead someone within a month. Decide the definition per column, note it on the dashboard, and reconcile against the ledger before anyone makes a decision from it.</p>
+<h2>Designing the report around a decision</h2>
+<p>A dashboard earns its keep when each panel maps to a decision someone actually makes. Three patterns come up repeatedly:</p>
+<ol>
+<li><strong>Billed versus collected by client.</strong> Joining invoices to payments shows where work is delivered but cash is late — the difference between a healthy month on paper and a tight one in the bank.</li>
+<li><strong>Delivery cost against revenue.</strong> Accounting data alone cannot answer this; it needs a join to time tracking or project management. That join is usually the reason an off-the-shelf report is not enough.</li>
+<li><strong>Concentration and exposure.</strong> How much of the month depends on a handful of clients, and how much is sitting in overdue invoices.</li>
+</ol>
+<p>The value is in the join and the definition, not the chart. Agree on the definitions first — what counts as collected, how partial payments are treated, which accounts are in scope — then build.</p>
+<h2>Illustrative example</h2>
+<p><em>The following is a generic illustration, not a client engagement.</em></p>
+<p>A services firm bills monthly and tracks delivery in a separate project tool. Finance sees invoices in QuickBooks; operations sees hours in the project tool; nobody sees margin per client without exporting both and matching rows by hand. A custom dashboard would pull invoices and payments from QuickBooks, pull hours by client from the project tool, and present one table: client, billed, collected, hours, and the gap between them. The join key — usually a customer identifier that both systems already store — is the whole project. Once it exists, the report is straightforward; without it, every version of the report is manual.</p>
+<h2>Build or buy</h2>
+<p>Off-the-shelf connectors and BI tools handle the common case well: read a few entities, refresh on a schedule, show a chart. They become awkward when you need multi-source joins, a dashboard embedded inside another application, write-back into a workflow, or custom access rules per client. Custom development is justified when the reporting requirement is specific enough that configuration turns into workarounds.</p>
+<h2>Operating it after launch</h2>
+<p>Budget for the unglamorous parts: token refresh, retry with backoff, an alert when a sync has not succeeded in a day, and a record of what was pulled when. These are the difference between a demo and something the business trusts on a Monday morning.</p>
+<h2>Where CogniSync fits</h2>
+<p>CogniSync builds custom integrations and reporting layers that connect systems like QuickBooks to the tools a business already runs, without replacing the accounting software. If you are weighing a QuickBooks connection against a broader reporting overhaul, the <a href="/blog/custom-api-development/">custom API development services</a> article covers the integration patterns involved, and our <a href="/services">services</a> page describes how engagements are scoped.</p>
+<p>If it would help to talk through the specific questions your reports should answer, <a href="/contact">get in touch</a> — a short conversation is usually enough to tell whether a custom dashboard is warranted or whether configuration will do.</p>
+<h2>Sources</h2>
+<ul>
+<li>Intuit Developer — OAuth 2.0 for QuickBooks Online: <code>https://developer.intuit.com/app/developer/qbo/docs/develop/authentication-and-authorization/oauth-2.0</code></li>
+<li>Intuit <code>oauth-jsclient</code> (token lifetimes, latest-refresh-token requirement): <code>https://github.com/intuit/oauth-jsclient</code></li>
+<li>Intuit Developer — SQL-like queries for QuickBooks Online: <code>https://help.developer.intuit.com/s/article/SQL-Queries</code></li>
+<li>Intuit Developer — Customer entity and endpoints: <code>https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/customer</code></li>
+<li>Intuit Developer — Webhooks and payload verification: <code>https://developer.intuit.com/app/developer/qbo/docs/develop/webhooks</code></li>
+</ul>
+<p>Explore <a href="/#services">CogniSync services</a> and <a href="/#contact">contact us</a> to discuss your project.</p>
+</article></main>
+</body>
+</html>
