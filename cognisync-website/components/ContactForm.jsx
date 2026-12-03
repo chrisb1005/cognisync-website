@@ -58,7 +58,9 @@ const ContactForm = () => {
           break;
         case 422: {
           const validation = await response.json();
-          if (typeof validation?.message === 'string' && validation.message.trim()) {
+          if (typeof validation?.error === 'string' && validation.error.trim()) {
+            message = validation.error;
+          } else if (typeof validation?.message === 'string' && validation.message.trim()) {
             message = validation.message;
           }
           break;
