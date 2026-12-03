@@ -1,0 +1,63 @@
+.page {
+  background: #0d0d1a;
+  color: #e8e8ed;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.notice {
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: clamp(2rem, 7vw, 5rem) clamp(1rem, 4vw, 2rem);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.notice h1,
+.notice h2 {
+  color: #f5f5fa;
+  line-height: 1.2;
+}
+
+.notice h1 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: clamp(2rem, 6vw, 3.25rem);
+}
+
+.notice h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice .updated {
+  margin-bottom: 1rem;
+  color: #d0d0df;
+}
+
+.notice section {
+  margin-top: 1.75rem;
+}
+
+.notice a {
+  color: #ff6b00;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.notice a:focus-visible {
+  outline: 2px solid #ff6b00;
+  outline-offset: 3px;
+}
+
+.contact {
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: #1a1a2e;
+}
+
+.contact address {
+  font-style: normal;
+}
