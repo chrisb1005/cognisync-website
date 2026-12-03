@@ -130,6 +130,9 @@ const ContactForm = () => {
               {submitting ? 'Submitting...' : 'Submit Request'}
             </button>
           </div>
+          <p className={styles.consentNotice}>
+            By submitting this form, you agree that CogniSync may contact you regarding your inquiry.
+          </p>
         </form>
         {showToast && (
           <div className={`${styles.toast} ${styles[toastType]}`}>
