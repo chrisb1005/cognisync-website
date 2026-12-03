@@ -23,38 +23,44 @@ const PrivacyPage = () => {
         </section>
 
         <section>
+          <h2>How AI tools are used.</h2>
+          <p>Language models help us draft content and organize research. Drafting runs on our own equipment. Some research, orchestration and software development work uses external AI service providers — OpenCode Zen (opencode.ai) for assistant orchestration, and OpenAI for development tooling — which process the instructions and business context needed for those tasks under their own terms. Search results used in research come from SerpAPI.</p>
+        </section>
+
+        <section>
           <h2>Email.</h2>
-          <p>We keep records of the messages we send, delivery, bounce and complaint events reported by our email provider, any reply you send, and any request to stop contacting you.</p>
+          <p>Resend is our business email provider, used for sending and receiving. We keep records of messages sent, delivery, bounce and complaint events, any reply you send, and any request to stop contacting you.</p>
         </section>
 
         <section>
           <h2>Website analytics.</h2>
-          <p>We use Vercel Web Analytics, which reports aggregate page views, referrers, approximate location and device type. The site does not set cookies for analytics.</p>
+          <p>We use Vercel Web Analytics, which reports aggregate page views, referrers, approximate location and device type. The site does not set cookies for analytics and we do not run advertising trackers.</p>
         </section>
 
         <section>
           <h2>Abuse prevention and technical logs.</h2>
-          <p>IP addresses are processed to serve pages, apply rate limits and detect abuse. Our enquiry records do not contain IP addresses, but short-lived technical logs kept by us and by our infrastructure providers may contain them.</p>
+          <p>IP addresses are processed to serve requests, apply rate limits and detect abuse. Our enquiry records do not contain IP addresses. Technical logs may be kept by us and by our infrastructure providers, and retention of those logs is governed by the relevant provider&apos;s settings.</p>
         </section>
 
         <section>
           <h2>Historical form submissions.</h2>
-          <p>Earlier versions of the contact form delivered messages to a Google Sheet. Those historical messages are still stored there and are handled in the same way as the enquiries described above.</p>
+          <p>Earlier versions of the contact form sent messages to a Google Sheet. That spreadsheet has not been deleted and has not been reviewed for this notice; where it holds submissions, they are handled in the same way as the enquiries described above.</p>
         </section>
 
         <section>
           <h2>Why we use this information.</h2>
-          <p>To reply to enquiries and provide services; to research prospective business customers and contact them about services that may be relevant; to keep business records; to prevent abuse; and to meet legal obligations.</p>
+          <p>To reply to enquiries and provide services; to research prospective business customers and contact them about services that may be relevant; to keep business records; to prevent abuse; and to meet applicable legal obligations.</p>
         </section>
 
         <section>
           <h2>Who processes it.</h2>
-          <p>Vercel (website hosting and analytics), Cloudflare (network delivery for app.cognisync.us), Resend (sending and receiving email), Google (our mailbox and the historical form spreadsheet), and SerpAPI (search results used during research). Our CRM and the language models used for drafting run on our own equipment.</p>
+          <p>Vercel (website hosting and analytics), Cloudflare (network delivery for app.cognisync.us), Resend (business email), Google (the historical form spreadsheet), SerpAPI (search results used in research), and the AI service providers named above. Our CRM runs on our own equipment, its origin is not directly exposed to the internet, and administrative access requires sign-in.</p>
         </section>
 
         <section>
           <h2>Retention.</h2>
-          <p>We do not currently apply automated deletion. Information is kept while it is needed for the purposes above, or until you ask us to delete it. Some technical logs are held by our infrastructure providers under their own retention settings.</p>
+          <p>We retain information for as long as reasonably necessary to respond to inquiries, provide services, maintain business records, prevent abuse and meet applicable legal obligations. Retention periods may vary depending on the type of information and the purpose for which it was collected.</p>
+          <p>We review requests to delete personal information, subject to applicable legal requirements and legitimate business needs. Limited information may be retained to honor requests not to receive further communications. Our infrastructure providers may maintain technical logs under their own retention policies.</p>
         </section>
 
         <section>
@@ -69,7 +75,7 @@ const PrivacyPage = () => {
 
         <section>
           <h2>Security.</h2>
-          <p>Access to our systems is limited to the operator, administrative credentials are held in local environment files rather than in the website, and the CRM is not directly reachable from the public internet.</p>
+          <p>Administrative functionality requires sign-in, credentials are held in local environment files rather than in the website, and the CRM origin is not directly exposed to the internet. No system is perfectly secure, and we take reasonable measures appropriate to a business of our size.</p>
         </section>
 
         <section className={styles.contact}>
