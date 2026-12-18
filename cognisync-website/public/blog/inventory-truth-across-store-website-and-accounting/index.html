@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventory Truth Across Store, Website and Accounting</title>
+<meta name="description" content="Why point-of-sale, ecommerce and accounting disagree about stock — and how to design a sync that assigns authority, survives missed webhooks, and reconciles on a schedule.">
+<link rel="canonical" href="https://www.cognisync.us/blog/inventory-truth-across-store-website-and-accounting/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "author": {"@type": "Organization", "name": "CogniSync"}, "datePublished": "2026-12-18", "description": "Why point-of-sale, ecommerce and accounting disagree about stock \u2014 and how to design a sync that assigns authority, survives missed webhooks, and reconciles on a schedule.", "headline": "Inventory Truth Across Store, Website and Accounting", "mainEntityOfPage": "https://www.cognisync.us/blog/inventory-truth-across-store-website-and-accounting/", "publisher": {"@type": "Organization", "name": "CogniSync"}, "url": "https://www.cognisync.us/blog/inventory-truth-across-store-website-and-accounting/"}</script>
+</head>
+<body>
+<main><article>
+<h1>Inventory Truth Across Store, Website and Accounting</h1>
+<p>Three systems say the store has eleven units. The website will sell you ten, the point of sale insists on nine, and the accounting system carries a value that matches none of them. Somebody adds a spreadsheet column called "actual" and the problem is now permanent.</p>
+<p>The mistake is treating this as a synchronisation bug. Most of the time the systems agree perfectly about their own numbers and disagree about the question. A point of sale counts units in a shop. An ecommerce platform counts units a customer is allowed to buy. An accounting system counts what the stock is worth. Once those definitions are written down, the integration becomes ordinary work: decide which system answers which question, move deltas rather than totals, and prove agreement on a schedule.</p>
+<h2>Each system is answering a different question</h2>
+<p>Shopify makes the distinction explicit in its inventory model. Quantities exist in named states — <code>incoming</code>, <code>available</code>, <code>committed</code>, <code>reserved</code>, <code>damaged</code>, <code>safety_stock</code>, <code>quality_control</code> — and <code>on_hand</code> is defined as the sum of everything physically at a location, meaning available plus committed, reserved, damaged, safety stock and quality control. <code>incoming</code> is the one state that represents units not physically present, and it is not sellable until it is received and moved to <code>available</code>.</p>
+<p>That single definition explains most "missing" stock. A unit committed to an unfulfilled order is on hand and not available. A unit set aside as safety stock is on hand and not available. Both are correct numbers; they answer different questions.</p>
+<p>Square takes the same idea and models it as movement between states. Its inventory documentation describes an online order as moving purchased units from <code>IN_STOCK</code> to <code>SOLD</code>, with quantities tracked per item variation defined in the Square catalog. The catalog defines what is for sale; the inventory describes how much has moved.</p>
+<p>QuickBooks Online answers the valuation question, not the availability question. Its Item entity distinguishes item types, and the <code>Inventory</code> type is used for goods tracked as inventory; <code>Service</code> is the default when <code>TrackQtyOnHand</code>, <code>InvStartDate</code> and <code>AssetAccountRef</code> are not set. Nothing in that model knows that a webshop has four of the item reserved for a pickup order.</p>
+<h2>Assign authority per decision, not one source of truth</h2>
+<p>"Single source of truth" is the phrase that starts these projects and the reason they stall. There is rarely one system entitled to be authoritative about everything. There is a decision-to-system mapping:</p>
+<ul>
+<li><strong>Can we sell it right now?</strong> The channel the customer is buying from. The website is authoritative for the website's available quantity; the POS is authoritative for the shop floor. If both must reflect the same pool, one of them has to be designated the master and the other has to accept writes.</li>
+<li><strong>How many units physically exist?</strong> The place where counts happen — a stocktake in the POS or the warehouse system. Everything else is derived.</li>
+<li><strong>What is it worth?</strong> Accounting, always. Inventory value belongs to the ledger, and the ledger should receive summarised movements, not a stream of individual quantity pings.</li>
+<li><strong>What did we promise a customer?</strong> The order record. Reservations live with the order, and the inventory system reflects them as committed quantity rather than as a deduction someone made by hand.</li>
+</ul>
+<p>Write that mapping down before scoping anything. It is also the document that ends the recurring argument about which system is "wrong".</p>
+<h2>Why webhooks alone will drift</h2>
+<p>The appealing design is event-driven: subscribe to inventory changes, push the new number everywhere, done. Two documented details break it.</p>
+<p>First, the payload is not the whole picture. Shopify's <code>inventory_levels/update</code> webhook carries <code>inventory_item_id</code>, <code>location_id</code>, <code>available</code> and <code>updated_at</code>. It does not carry the state breakdown that produced <code>available</code>. If your endpoint overwrites the target system's quantity with the payload's <code>available</code>, you have silently converted every state into one — and committed, reserved, damaged and safety-stock units become sellable again.</p>
+<p>Second, some changes do not fire an event at all. Shopify's inventory documentation states that changes to <code>committed</code>, <code>reserved</code>, <code>damaged</code>, <code>safety_stock</code> and <code>quality_control</code> states do not trigger webhooks. Those states change when orders are placed and released, when stock is damaged, and when someone adjusts a buffer in the admin. A purely webhook-driven sync is therefore guaranteed to drift, no matter how correct the handler is.</p>
+<p>The same caution applies to delivery semantics. Square's webhook documentation warns that notifications can be sent more than once and identifies the <code>event_id</code> field as the idempotency value to deduplicate on; Shopify gives each delivery a unique <code>X-Shopify-Webhook-Id</code> and shares an <code>X-Shopify-Event-Id</code> across deliveries produced by the same action, so the deduplication key you choose determines whether retries are collapsed or processed twice.</p>
+<p>The design conclusion is unglamorous: webhooks for latency, a scheduled pull for correctness. Poll the authoritative quantities at an interval, compare against what you last wrote, and treat the difference as work to reconcile.</p>
+<h2>Move adjustments, not totals</h2>
+<p>Writing an absolute quantity is the second common failure. Two events land at once — an online sale and a shop return — and both handlers compute a new total from a stale read. The system that writes last wins, and one movement disappears.</p>
+<p>Prefer a delta interface where the vendor offers one. Shopify exposes <code>/inventory_levels/adjust.json</code> for relative changes alongside <code>/inventory_levels/set.json</code> for absolute ones; the adjust path preserves concurrent movements because each caller contributes a change rather than a replacement. Where only an absolute write exists, serialise per item-and-location key, keep a movement ledger with the source system's identifier, and make the write conditional on the expected prior value.</p>
+<p>Two practical constraints shape that ledger. Shopify's <code>GET /inventory_levels.json</code> requires <code>location_ids</code> or <code>inventory_item_ids</code> and returns a 422 without them, so the integration has to know its locations and items rather than asking for "everything". And bulk reads hit documented ceilings — input arrays are capped at 250 items and pagination caps at 25,000 objects — so a full-store comparison must be chunked and resumable.</p>
+<h2>Reconciliation that closes the month</h2>
+<p>An inventory integration is not finished when the numbers match in a demo. It is finished when a scheduled job proves they match, and reports by exception when they do not.</p>
+<ul>
+<li>Snapshot every item at every location from the authoritative system, nightly, into your own table with a timestamp.</li>
+<li>Pull the corresponding quantities from each downstream system and diff.</li>
+<li>Classify differences: pending movement (a sale in flight), definitional (state breakdown versus a single number), and unexplained.</li>
+<li>Auto-correct only the first two, and only within a window. Everything unexplained goes to a review queue with the item, location, both quantities, and the last ten movements.</li>
+<li>Never let the reconciliation job write to accounting. Accounting receives periodic summaries that tie to the bank and card feeds; quantity noise belongs upstream.</li>
+</ul>
+<p>Quantities only exist in accounting at all when the item is set up for it. In QuickBooks Online, that means the <code>Inventory</code> item type with tracking configured — <code>Service</code> is the default when <code>TrackQtyOnHand</code>, <code>InvStartDate</code> and <code>AssetAccountRef</code> are absent, and a service item will never carry stock regardless of how many times you push a number at it. Checking item type before building the sync saves a week of debugging a field that was never going to accept a value.</p>
+<h2>A build order that survives contact</h2>
+<ol>
+<li>Write the authority map — decision, system, direction of flow.</li>
+<li>Pick one item-and-location scope, usually one location and the top twenty SKUs, and build the full loop there.</li>
+<li>Build the reconciliation report before the write path. It tells you what "correct" means for the rest of the project.</li>
+<li>Add the webhook handler as a latency optimisation on top of a working pull, never as the only mechanism.</li>
+<li>Expand scope by location, then by item family, and keep the diff report as the acceptance test for each expansion.</li>
+</ol>
+<p>None of this requires replacing anyone's systems. It requires an agreed vocabulary, a ledger of movements, and a report that runs whether or not anyone is watching.</p>
+<h2>Illustrative example</h2>
+<p><em>The following is a generic illustration, not a client engagement.</em> A retailer with two shops and a webshop keeps stock in a POS, sells on a hosted storefront, and reports in QuickBooks Online. Phase one syncs order and refund totals into accounting so the month-end close stops depending on a manual export. Phase two establishes the POS as the physical authority, writes deltas to the storefront as adjustments, and runs a nightly diff for the twenty highest-volume SKUs. Phase three extends to the long tail and adds a review queue for unexplained differences. The storefront's available quantity drops by one the moment a shop sale is recorded, and the accounting value is untouched by any of it.</p>
+<h2>Where CogniSync fits</h2>
+<p>CogniSync builds business-system integrations, custom APIs and AI automation for small businesses. For inventory work that means mapping each system's quantity model, writing the delta path and the reconciliation report, and keeping the review queue small enough that somebody actually reads it. The <a href="/blog/custom-api-development/">custom API development</a> article describes how these builds are scoped, and <a href="/blog/connecting-quickbooks-to-a-custom-reporting-dashboard/">connecting QuickBooks to a custom reporting dashboard</a> covers the reporting side once quantities are stable. Capability areas are listed on <a href="/services">our services page</a>; system-specific questions belong in <a href="/contact">contact</a>.</p>
+<h2>Sources</h2>
+<ul>
+<li>Shopify inventory states, the <code>on_hand</code> definition, and the note that changes to <code>committed</code>, <code>reserved</code>, <code>damaged</code>, <code>safety_stock</code> and <code>quality_control</code> do not trigger webhooks: https://shopify.dev/docs/apps/build/inventory-management-apps</li>
+<li>Shopify <code>inventory_levels/update</code> sample payload (<code>inventory_item_id</code>, <code>location_id</code>, <code>available</code>, <code>updated_at</code>): https://shopify.dev/docs/api/webhooks</li>
+<li>Shopify InventoryLevel reference — adjust/set/connect endpoints, and the 422 returned when neither <code>location_ids</code> nor <code>inventory_item_ids</code> is supplied: https://shopify.dev/docs/api/admin-rest/latest/resources/inventorylevel</li>
+<li>Shopify API limits — 250-item input arrays, 25,000-object pagination cap: https://shopify.dev/docs/api/usage/limits</li>
+<li>Square Inventory API overview — item variations, <code>IN_STOCK</code> to <code>SOLD</code> movement: https://developer.squareup.com/docs/inventory-api/what-it-does</li>
+<li>Square Webhooks overview — repeated notifications, <code>event_id</code> idempotency value: https://developer.squareup.com/docs/webhooks/overview</li>
+<li>QuickBooks Online Item entity — <code>Inventory</code> versus <code>Service</code> type, <code>TrackQtyOnHand</code>, <code>InvStartDate</code>, <code>AssetAccountRef</code>, and the item endpoints: https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/item</li>
+</ul>
+<p>Explore <a href="/#services">CogniSync services</a> and <a href="/#contact">contact us</a> to discuss your project.</p>
+</article></main>
+</body>
+</html>
